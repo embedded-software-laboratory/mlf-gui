@@ -1,0 +1,8 @@
+# Data
+*csv
+*npy
+*npy.vars
+
+.DS_Store
+node_modules/
+ML-Framework-Images

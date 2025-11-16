@@ -1,0 +1,6 @@
+{
+	"execMap": {
+		"ts": "ts-node"
+	},
+	"ignore": ["Save/**", "mlp-framework/**"]
+}

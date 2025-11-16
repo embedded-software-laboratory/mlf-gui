@@ -1,0 +1,4 @@
+[submodule "05_Implementierung/packages/backend/mlp-framework"]
+	path = 05_Implementierung/packages/backend/mlp-framework
+	url = git@git-ce.rwth-aachen.de:smith-project/ARDS-MLP/mlp-framework.git
+	branch = frontend_integration

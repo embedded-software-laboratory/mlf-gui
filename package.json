@@ -1,0 +1,12 @@
+{
+	"scripts": {
+		"dev:frontend": "pnpm -C packages/frontend run dev --host",
+		"dev:backend": "pnpm -C packages/backend run dev | pino-pretty",
+		"dev": "concurrently --kill-others \"pnpm dev:frontend\" \"pnpm dev:backend\""
+	},
+	"devDependencies": {
+		"@biomejs/biome": "1.8.3",
+		"concurrently": "^8.2.2",
+		"pino-pretty": "^11.1.0"
+	}
+}
