@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const datasetValues = [
 	'training',
 	'test',
-	'preprocessed',
+	'complete',
 	'raw',
 ] as const;
 export const datasetTypes = z.enum(datasetValues);
@@ -12,14 +12,16 @@ export const datasetNames: Record<Dataset, string> = {
 	training: 'Training',
 	test: 'Testing',
 	raw: 'Raw',
-	preprocessed: 'Preprocessed',
+	complete: 'Complete',
 };
 
 export const configSchema = z.object({
-	out_dir: z.string().optional(),
+	// New config schema based on `config_new.json`
+	storage_path: z.string(),
 	process: z.object({
 		load_models: z.boolean(),
 		load_timeseries_data: z.boolean(),
+		perform_anomaly_detection: z.boolean(),
 		perform_imputation: z.boolean(),
 		perform_unit_conversion: z.boolean(),
 		calculate_missing_params: z.boolean(),
@@ -29,6 +31,7 @@ export const configSchema = z.object({
 		perform_data_segregation: z.boolean(),
 		perform_timeseries_training: z.boolean(),
 		perform_timeseries_classification: z.boolean(),
+		perform_threshold_optimization: z.boolean(),
 		calculate_evaluation_metrics: z.boolean(),
 		perform_cross_validation: z.boolean(),
 		save_models: z.boolean(),
@@ -36,31 +39,66 @@ export const configSchema = z.object({
 		train_image_models: z.boolean(),
 		test_image_models: z.boolean(),
 	}),
-	timeseries_models_to_execute: z.array(z.string()),
-	image_models_to_execute: z.null(),
-	loading_paths: z.record(z.string(), z.string()),
-	data: z.object({
-		timeseries_file_path: z.string(),
-		database: z.string(),
-		image_file_path: z.string(),
-		pneumonia_dataset: z.string(),
-		ards_dataset: z.string(),
+	supported_algorithms: z.object({
+		timeseries_models: z.array(z.string()),
+		image_models: z.any().nullable(),
 	}),
-	processing: z.object({
+	models: z.object({
+		timeseries_models: z.object({
+			base_path_config: z.record(z.string(), z.string()),
+			// model entry shape used in new configs (Active flag, Names, Configs, ...)
+			model_entry: z.object({
+				Active: z.boolean().optional(),
+				Configs: z.array(z.string()).optional(),
+				Names: z.array(z.string()).optional(),
+			}).passthrough(),
+			to_train: z.record(z.string(), z.object({
+				Active: z.boolean().optional(),
+				Configs: z.array(z.string()).optional(),
+				Names: z.array(z.string()).optional(),
+			}).passthrough()),
+			to_cross_validate: z.record(z.string(), z.object({
+				Active: z.boolean().optional(),
+				Configs: z.array(z.string()).optional(),
+				Names: z.array(z.string()).optional(),
+			}).passthrough()),
+			to_evaluate: z.record(z.string(), z.object({
+				Active: z.boolean().optional(),
+				Names: z.array(z.string()).optional(),
+			}).passthrough()),
+			to_execute: z.record(z.string(), z.object({
+				Active: z.boolean().optional(),
+				Names: z.array(z.string()).optional(),
+			}).passthrough()),
+		}),
+	}),
+	algorithm_base_path: z.record(z.string(), z.string()),
+	data: z.object({
+		ards_dataset: z.string(),
+		database: z.string(),
+		pneumonia_dataset: z.string(),
+		timeseries_file_path: z.string(),
+		import_type: z.string(),
+		image_file_path: z.any().nullable(),
+	}),
+	preprocessing: z.object({
+		patients_per_process: z.number(),
+		max_processes: z.number(),
+		anomaly_detection: z.record(z.string(), z.any()),
 		filtering: z.object({ filter: z.array(z.string()) }),
 		imputation: z.object({
-			impute_empty_cells: z.boolean(),
 			default_imputation_method: z.string(),
+			impute_empty_cells: z.boolean(),
 			params_to_impute: z.array(z.string()),
 		}),
 		params_to_calculate: z.array(z.string()),
 		ards_onset_detection: z.object({
 			detection_rule: z.string(),
-			return_rule: z.string(),
-			series_start_point: z.number(),
-			series_end_point: z.number(),
-			remove_ards_patients_without_onset: z.boolean(),
 			impute_missing_rows: z.boolean(),
+			remove_ards_patients_without_onset: z.boolean(),
+			return_rule: z.string(),
+			series_end_point: z.number(),
+			series_start_point: z.number(),
 			update_ards_values: z.boolean(),
 		}),
 	}),
@@ -72,10 +110,19 @@ export const configSchema = z.object({
 	data_segregation: z.object({
 		training_test_ratio: z.number(),
 		percentage_of_ards_patients: z.number(),
+		splitting_seed: z.number(),
 	}),
 	evaluation: z.object({
-		cross_validation: z.object({ n_splits: z.number(), shuffle: z.boolean() }),
+		cross_validation: z.object({
+			n_splits: z.number(),
+			random_state: z.number(),
+			shuffle: z.boolean(),
+		}),
+		evaluation_metrics: z.array(z.string()),
+		evaluation_name: z.string(),
+		threshold_optimization_algorithms: z.array(z.string()),
 	}),
+	// keep compatibility: some configs still expose image model params or out_dir
 	image_model_parameters: z.object({
 		method: z.string(),
 		mode: z.string(),
@@ -89,6 +136,7 @@ export const configSchema = z.object({
 		k_folds: z.number(),
 		path: z.string(),
 	}),
+	out_dir: z.string(),
 });
 export type FrameworkConfig = z.infer<typeof configSchema>;
 

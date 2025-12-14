@@ -189,6 +189,13 @@ const variables: VariableInformation[] = [
 		category: getVariableCategory('lab-results'),
 	},
 	{
+		id: 'crp',
+		name: 'CRP',
+		semanticType: 'quantitative',
+		analyticType: 'dimension',
+		category: getVariableCategory('lab-results'),
+	},
+	{
 		id: 'hemoglobin',
 		name: 'Hemoglobin',
 		semanticType: 'quantitative',

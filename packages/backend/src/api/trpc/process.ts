@@ -24,8 +24,36 @@ import type { ProcessMessage } from '../http';
 
 const phaseLogSentinel = btoa('\t\tPHASE: ');
 
+function extractActiveModels(cfg: FrameworkConfig): string[] {
+	const ms = cfg.models?.timeseries_models as any | undefined;
+	const res: string[] = [];
+
+	if (!ms) return res;
+
+	const collectFrom = (rec: any) => {
+		if (!rec) return [] as string[];
+		if (Array.isArray(rec)) return rec as string[];
+		if (rec && typeof rec === 'object') {
+			return (Object.entries(rec) as [string, any][])
+				.filter(([, v]) => v && (v.Active === true || v.Active === 'true'))
+				.map(([k, v]) => (v && v.Names && v.Names.length ? v.Names[0] : k));
+		}
+		return [] as string[];
+	};
+
+	// Collect active models from all known model maps
+	const keys = ['to_execute', 'to_train', 'to_evaluate', 'to_cross_validate'];
+	for (const k of keys) {
+		res.push(...collectFrom(ms[k]));
+	}
+
+	// Deduplicate while preserving order
+	return Array.from(new Set(res));
+}
+
 async function makeId(config: FrameworkConfig): Promise<string> {
-	const type = config.timeseries_models_to_execute[0];
+	const activeTypes = extractActiveModels(config);
+	const type = activeTypes[0];
 
 	const allIds = await fs.promises.readdir('./Save');
 	const withMatchingType = (
@@ -40,7 +68,27 @@ async function makeId(config: FrameworkConfig): Promise<string> {
 					configSchema.parseAsync(JSON.parse(await cfgPromise)),
 				),
 		)
-	).filter(c => c.timeseries_models_to_execute[0] === type);
+	).filter(c => {
+		try {
+			const ms = c.models?.timeseries_models as any | undefined;
+			if (!ms) return false;
+			const rec = ms.to_execute ?? ms.to_train;
+			if (Array.isArray(rec)) return rec.includes(type);
+			if (rec && typeof rec === 'object') {
+				return (Object.entries(rec) as [string, any][]).some(([, v]) => {
+					if (!v) return false;
+					if (v.Active === true || v.Active === 'true') {
+						if (v.Names && v.Names.length) return v.Names[0] === type;
+						return true && type === (v && v.name ? v.name : undefined);
+					}
+					return false;
+				});
+			}
+			return false;
+		} catch {
+			return false;
+		}
+	});
 
 	const nextId = withMatchingType.length + 1;
 	const typeShort = availableModels.find(
@@ -140,10 +188,11 @@ export const processesRouter = router({
 			);
 			const config = await configSchema.parseAsync(JSON.parse(configRaw));
 
-			const executed = config.timeseries_models_to_execute[0];
-			const model_type = availableModels.find(
-				m => m.class_name === executed,
-			)?.type;
+			// Extract active model name(s) from new object-shaped config
+			const modelNames = extractActiveModels(config);
+
+			const executed = modelNames.length ? modelNames[0] : undefined;
+			const model_type = availableModels.find(m => m.class_name === executed)?.type;
 			if (!model_type) throw new Error('Model not found');
 
 			return {
@@ -151,7 +200,7 @@ export const processesRouter = router({
 					dataset_path: config.data.timeseries_file_path,
 					model_type: model_type as ModelType,
 				},
-				model_name: config.timeseries_models_to_execute[0],
+				model_names: modelNames,
 			};
 		}
 
@@ -194,16 +243,28 @@ export const processesRouter = router({
 						JSON.parse(resultsRaw),
 					);
 
-					const modelName = configData.model_name
-						.split('_')
-						.map(w => w.charAt(0).toUpperCase() + w.slice(1))
-						.join(' ');
+					const rawName = (configData as any).model_names && (configData as any).model_names.length
+						? (configData as any).model_names[0]
+						: (configData as any).model_name ?? '';
+					const candidates = [
+						rawName,
+						rawName ? rawName.replace(/_/g, ' ') : rawName,
+						rawName ? rawName.replace(/([a-z])([A-Z])/g, '$1 $2') : rawName,
+						rawName
+							? rawName
+								.split('_')
+								.map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
+								.join(' ')
+							: rawName,
+					];
+
+					const found = candidates.find(c => c && typeof c === 'string' && results[c]);
 
 					return {
 						id,
 						state,
 						last_updated,
-						f1: results[modelName]?.f1 ?? null,
+						f1: (found && results[found]?.f1) ?? null,
 						...configData.output,
 					};
 				}

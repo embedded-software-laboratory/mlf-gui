@@ -47,9 +47,9 @@ async function getDatasetPath(
 			return `${getOutDir(processId)}training_data.csv`;
 		case 'test':
 			return `${getOutDir(processId)}test_data.csv`;
-		case 'preprocessed': {
+		case 'complete': {
 			const datasetName = config.data.timeseries_file_path.split('/').pop();
-			return `${getOutDir(processId)}${datasetName}_preprocessed.csv`;
+			return `${getOutDir(processId)}${datasetName}_complete.csv`;
 		}
 		case 'raw':
 			return config.data.timeseries_file_path;
@@ -84,7 +84,7 @@ export const resultsRouter = router({
 	datasetMeta: processProcedure.query(async ({ input }) => {
 		// PERF: Have a metadata file that does not require reading the whole dataset
 		const datasetRaw = await fs.promises.readFile(
-			await getDatasetPath(input.id, 'preprocessed'),
+			await getDatasetPath(input.id, 'complete'),
 			'utf-8',
 		);
 		const dataset = parseCSV(datasetRaw, { header: true });
@@ -125,7 +125,7 @@ export const resultsRouter = router({
 	}),
 	dataset: processProcedure.query(async ({ input }) => {
 		const datasetRaw = await fs.promises.readFile(
-			await getDatasetPath(input.id, 'preprocessed'),
+			await getDatasetPath(input.id, 'complete'),
 			'utf-8',
 		);
 		const dataset = parseCSV(datasetRaw, { header: true });

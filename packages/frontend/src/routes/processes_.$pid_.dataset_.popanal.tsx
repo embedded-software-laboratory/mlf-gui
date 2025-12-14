@@ -80,11 +80,11 @@ function PopulationAnalysis() {
 			</div>
 			<div className="pt-4 pb-12">
 				<Suspense fallback={<Skeleton className="h-2/3 min-h-64 w-full" />}>
-					<Plots pid={pid} field={field} datasets={['preprocessed']} />
+					<Plots pid={pid} field={field} datasets={['complete']} />
 				</Suspense>
 			</div>
 			<Suspense>
-				<Stats pid={pid} field={field} datasets={['preprocessed']} />
+				<Stats pid={pid} field={field} datasets={['complete']} />
 			</Suspense>
 		</div>
 	);

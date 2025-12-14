@@ -70,7 +70,7 @@ export const classifyRouter = router({
 				const config: z.infer<typeof configSchema> =
 					structuredClone(defaultConfig);
 				config.data.timeseries_file_path = `${ctx.outDir}classify/${file.name}/input.csv`;
-				config.loading_paths[model.internal_name] =
+				config.algorithm_base_path[model.internal_name] =
 					`${ctx.outDir}${model.internal_name}`;
 				config.timeseries_models_to_execute = [model.class_name];
 				config.out_dir = `${ctx.outDir}classify/${file.name}/results/`;
